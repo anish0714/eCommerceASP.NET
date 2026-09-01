@@ -44,7 +44,7 @@ namespace ShoppingKart.Controllers
 
             /*            var salt = BCrypt.GenerateSalt();
             */
-            user.Password = CommonMethods.ConvertToEncrypt(user.Password);
+            user.Password = CommonMethods.HashPassword(user.Password);
             bool isUserExists = appDbContext.Users.Any(userDb => userDb.Id == user.Id || userDb.Email == user.Email);
             if (isUserExists)
             {
@@ -53,6 +53,7 @@ namespace ShoppingKart.Controllers
             }
             appDbContext.Users.Add(user);
             await appDbContext.SaveChangesAsync();
+            user.Password = null;
             var data = new { msg = "User Added Successfully", data = user};
             return Ok(data);
         }
@@ -75,15 +76,18 @@ namespace ShoppingKart.Controllers
             numBytesRequested: 256 / 8));
             user.Password = hashed;*/
 
-            user = await appDbContext.Users.Where(userDb => userDb.Email == user.Email && userDb.Password == CommonMethods.ConvertToEncrypt(user.Password)).FirstOrDefaultAsync();
-            if (user == null)
+            var plainTextPassword = user.Password;
+            var dbUser = await appDbContext.Users.Where(userDb => userDb.Email == user.Email).FirstOrDefaultAsync();
+            if (dbUser == null || !CommonMethods.VerifyPassword(plainTextPassword, dbUser.Password))
             {
                 return NotFound();
             }
+            user = dbUser;
 
             HttpContext.Session.SetInt32("eLogin", 2);
             await HttpContext.Session.CommitAsync();
 
+            user.Password = null;
             var data = new { msg = "Login Successful", data = user};
             return Ok(data);
         }
